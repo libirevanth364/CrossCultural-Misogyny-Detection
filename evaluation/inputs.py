@@ -32,7 +32,10 @@ def load_csv_records(path: Path, *, required: tuple[str, ...]) -> dict[str, dict
             rid = _identifier(row.get("image_id"), f"{path}:{line}: image_id")
             if rid in rows:
                 raise EvaluationError(f"{path}: duplicate image_id {rid!r}")
-            if "transcriptions" in required and (row.get("transcriptions") is None or not str(row["transcriptions"]).strip()):
+            if "transcriptions" in required and (
+                row.get("transcriptions") is None
+                or not str(row["transcriptions"]).strip()
+            ):
                 raise EvaluationError(f"{path}:{line}: missing transcription for {rid}")
             rows[rid] = row
     if not rows:
@@ -64,9 +67,14 @@ def validate_submission(
     for position, record in enumerate(submitted, 1):
         if not isinstance(record, dict):
             raise EvaluationError(f"Submission record {position} is not an object")
-        keys_allowed = {"image_id", "retrieved_ids"} if task == "a" else {"image_id", "retrieved_ids", "predicted_labels", "explanations"}
+        keys_allowed = (
+            {"image_id", "retrieved_ids"}
+            if task == "a"
+            else {"image_id", "retrieved_ids", "predicted_labels", "explanations"}
+        )
         if set(record) - keys_allowed:
-            raise EvaluationError(f"Record {position}: unexpected fields: {sorted(set(record) - keys_allowed)}")
+            unexpected = sorted(set(record) - keys_allowed)
+            raise EvaluationError(f"Record {position}: unexpected fields: {unexpected}")
         qid = _identifier(record.get("image_id"), f"record {position} image_id")
         if qid not in query_ids:
             raise EvaluationError(f"Unknown query image_id: {qid}")
@@ -98,7 +106,11 @@ def validate_submission(
             clean["predicted_labels"] = labels.copy()
             if "explanations" in record:
                 exps = record["explanations"]
-                if not isinstance(exps, dict) or set(exps) != set(cultures) or any(not isinstance(v, str) for v in exps.values()):
+            if (
+                not isinstance(exps, dict)
+                or set(exps) != set(cultures)
+                or any(not isinstance(value, str) for value in exps.values())
+            ):
                     raise EvaluationError(f"{qid}: explanations (if present) must contain strings for all cultures")
         output[qid] = clean
     missing = query_ids - set(output)
@@ -122,4 +134,8 @@ def index_images(folder: Path) -> dict[str, Path]:
 def check_image_ids(image_index: dict[str, Path], needed: set[str], description: str) -> None:
     missing = needed - set(image_index)
     if missing:
-        raise EvaluationError(f"Missing {len(missing)} {description} images (filenames must match image_id), e.g. {sorted(missing)[:5]}")
+        sample = sorted(missing)[:5]
+        raise EvaluationError(
+            f"Missing {len(missing)} {description} images "
+            f"(filenames must match image_id), e.g. {sample}"
+        )

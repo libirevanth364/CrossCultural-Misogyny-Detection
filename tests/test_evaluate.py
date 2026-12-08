@@ -41,6 +41,26 @@ def synthetic_dataset(tmp_path, language):
     return trainfile, queryfile, retrieved, cultures
 
 
+def test_read_submission_json_and_jsonl(tmp_path):
+    records = [
+        {'image_id': 'q1', 'retrieved_ids': {'original': ['e1']}},
+        {'image_id': 'q2', 'retrieved_ids': {'original': ['e2']}},
+    ]
+    json_path = tmp_path/'submission.json'
+    jsonl_path = tmp_path/'submission.jsonl'
+    json_path.write_text(json.dumps(records), encoding='utf-8')
+    jsonl_path.write_text(
+        '\n'.join(json.dumps(record) for record in records[:1])
+        + '\n\n'
+        + json.dumps(records[1])
+        + '\n',
+        encoding='utf-8',
+    )
+
+    assert ev.read_submission(json_path) == records
+    assert ev.read_submission(jsonl_path) == records
+
+
 @pytest.mark.parametrize('language,expected', [
     ('tamil', ('original','irish','chinese')),
     ('malayalam', ('original','irish','chinese')),

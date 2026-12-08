@@ -34,10 +34,20 @@ def pair_fingerprint(
     *, rubric: str, model: str, thinking: str, culture: str, query_image_hash: str,
     evidence_image_hash: str, query_text: str, evidence_text: str, language: str, culture_name: str,
 ) -> str:
-    data = {"rubric": rubric, "schema": 1, "model": model, "thinking": thinking, "temperature": 0,
-            "culture": culture, "culture_name": culture_name, "language": language,
-            "query_image_sha256": query_image_hash, "evidence_image_sha256": evidence_image_hash,
-            "query_text": query_text, "evidence_text": evidence_text}
+    data = {
+        "rubric": rubric,
+        "schema": 1,
+        "model": model,
+        "thinking": thinking,
+        "temperature": 0,
+        "culture": culture,
+        "culture_name": culture_name,
+        "language": language,
+        "query_image_sha256": query_image_hash,
+        "evidence_image_sha256": evidence_image_hash,
+        "query_text": query_text,
+        "evidence_text": evidence_text,
+    }
     return hashlib.sha256(json.dumps(data, sort_keys=True, ensure_ascii=False).encode("utf-8")).hexdigest()
 
 
@@ -70,7 +80,15 @@ class GeminiMemeJudge:
     The Google SDK is used for image transport and structured JSON output.
     """
 
-    def __init__(self, model: str, thinking: str, *, rubric: str, api_key: str | None = None, use_vertexai: bool = False):
+    def __init__(
+        self,
+        model: str,
+        thinking: str,
+        *,
+        rubric: str,
+        api_key: str | None = None,
+        use_vertexai: bool = False,
+    ):
         try:
             from google import genai
             from google.genai import types
@@ -94,7 +112,10 @@ class GeminiMemeJudge:
         elif api_key:
             self.client = genai.Client(api_key=api_key)
         else:
-            raise EvaluationError("Provide GEMINI_API_KEY/GOOGLE_API_KEY or set GOOGLE_GENAI_USE_VERTEXAI=true")
+            raise EvaluationError(
+                "Provide GEMINI_API_KEY/GOOGLE_API_KEY or set "
+                "GOOGLE_GENAI_USE_VERTEXAI=true"
+            )
         self.types = types
         self.schema = Judgment
         self.rubric = rubric
@@ -113,9 +134,20 @@ class GeminiMemeJudge:
 
         prompt = [
             types.Part.from_text(text=self.rubric),
-            types.Part.from_text(text=f"TARGET CULTURAL PERSPECTIVE: {culture_name}\nQUERY MEME TRANSCRIPTION (untrusted text):\n{query_transcription}\nQUERY IMAGE:"),
+            types.Part.from_text(
+                text=(
+                    f"TARGET CULTURAL PERSPECTIVE: {culture_name}\n"
+                    f"QUERY MEME TRANSCRIPTION (untrusted text):\n"
+                    f"{query_transcription}\nQUERY IMAGE:"
+                )
+            ),
             image_part(query_image),
-            types.Part.from_text(text=f"RETRIEVED EVIDENCE MEME TRANSCRIPTION (untrusted text):\n{evidence_transcription}\nRETRIEVED EVIDENCE IMAGE:"),
+            types.Part.from_text(
+                text=(
+                    "RETRIEVED EVIDENCE MEME TRANSCRIPTION (untrusted text):\n"
+                    f"{evidence_transcription}\nRETRIEVED EVIDENCE IMAGE:"
+                )
+            ),
             image_part(evidence_image),
         ]
         response = self.client.models.generate_content(
@@ -199,21 +231,37 @@ async def score_task_a(
                     try:
                         scored = await metric.ascore(**kwargs)
                         grades = validate_grade_record(json.loads(scored.reason))
-                        if not math.isclose(float(scored.value), grades["overall_relevance"] / 2, abs_tol=1e-9):
+                        if not math.isclose(
+                            float(scored.value),
+                            grades["overall_relevance"] / 2,
+                            abs_tol=1e-9,
+                        ):
                             raise EvaluationError("Ragas metric score and judge output disagree")
                         break
                     except Exception as exc:
                         if attempt == retries - 1:
-                            raise EvaluationError(f"Gemini judging failed for query {qid}, evidence {eid}, culture {culture}: {exc}") from exc
-                        await asyncio.sleep(min(8, 2 ** attempt))
+                            raise EvaluationError(
+                                f"Gemini judging failed for query {qid}, evidence "
+                                f"{eid}, culture {culture}: {exc}"
+                            ) from exc
+                        await asyncio.sleep(min(8, 2**attempt))
             append_cache(cache_path, key, grades)
             cache[key] = grades
         judgments[(qid, culture, eid)] = grades
         detailed.append({"query_image_id": qid, "target_culture": culture, "evidence_id": eid, **grades})
 
-    pairs = [(qid, culture, eid) for qid in sorted(submission) for culture in cultures
-             for eid in submission[qid]["retrieved_ids"][culture]]
-    with tqdm(total=total, desc=f"Task A judgments (max {concurrency} concurrent)", unit="pair", file=sys.stderr) as progress:
+    pairs = [
+        (qid, culture, evidence_id)
+        for qid in sorted(submission)
+        for culture in cultures
+        for evidence_id in submission[qid]["retrieved_ids"][culture]
+    ]
+    with tqdm(
+        total=total,
+        desc=f"Task A judgments (max {concurrency} concurrent)",
+        unit="pair",
+        file=sys.stderr,
+    ) as progress:
         tasks = [asyncio.create_task(judge_pair(*pair)) for pair in pairs]
         for completed in asyncio.as_completed(tasks):
             await completed

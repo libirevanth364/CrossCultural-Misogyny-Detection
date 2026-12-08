@@ -122,24 +122,44 @@ class GeminiMemeJudge(judging.GeminiMemeJudge):
 
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
-    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.ArgumentDefaultsHelpFormatter)
+    ap = argparse.ArgumentParser(
+        description=__doc__,
+        formatter_class=argparse.ArgumentDefaultsHelpFormatter,
+    )
     ap.add_argument("--task", choices=["a", "b"], required=True)
-    ap.add_argument("--language", choices=list(LANGUAGE_CONFIGS), required=True,
-                    help="Select language-specific target culture keys and gold-label columns")
-    ap.add_argument("--submission", type=Path, required=True, help="participant JSON or JSONL")
+    ap.add_argument(
+        "--language",
+        choices=list(LANGUAGE_CONFIGS),
+        required=True,
+        help="Select language-specific target culture keys and gold-label columns",
+    )
+    ap.add_argument(
+        "--submission", type=Path, required=True, help="participant JSON or JSONL"
+    )
     ap.add_argument("--queries", type=Path, help="override the discovered query CSV")
     ap.add_argument("--train", type=Path, help="override the discovered training CSV")
-    ap.add_argument("--gold", type=Path, help="override the Task B gold CSV (defaults to the query CSV)")
+    ap.add_argument(
+        "--gold", type=Path, help="override the Task B gold CSV (defaults to the query CSV)"
+    )
     ap.add_argument("--query-images", type=Path, help="override the discovered query image folder")
     ap.add_argument("--train-images", type=Path, help="override the discovered training image folder")
     ap.add_argument("--model", default=DEFAULT_MODEL)
     ap.add_argument("--thinking", choices=["LOW", "MEDIUM", "HIGH"], default=DEFAULT_THINKING)
-    ap.add_argument("--concurrency", type=int, default=DEFAULT_CONCURRENCY, help="maximum concurrent Task A judgments")
+    ap.add_argument(
+        "--concurrency",
+        type=int,
+        default=DEFAULT_CONCURRENCY,
+        help="maximum concurrent Task A judgments",
+    )
     ap.add_argument("--cache", type=Path, default=OUTPUT_ROOT / "cache" / "judge_cache.jsonl",
                     help="private cached Gemini judgments; reuse across submissions")
     ap.add_argument("--judgments", type=Path, help="override the per-run Task A judgments file")
     ap.add_argument("--output", type=Path, help="override the per-run score file")
-    ap.add_argument("--validate-only", action="store_true", help="validate submission and count requested pairs, without API calls")
+    ap.add_argument(
+        "--validate-only",
+        action="store_true",
+        help="validate submission and count requested pairs, without API calls",
+    )
     ap.add_argument("--trial", action="store_true", help="allow a submission covering only part of the query set")
     ap.add_argument("--max-judge-pairs", type=int, default=0,
                     help="optional safety budget; FAIL (never truncate) if more pairs than this, 0=unrestricted")
