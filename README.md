@@ -5,6 +5,14 @@ This repository evaluates systems for cross-cultural misogyny detection in Tamil
 - **Task A** evaluates the relevance of retrieved training memes using a Gemini judge.
 - **Task B** evaluates predicted misogyny labels using Macro-F1. It validates the retrieved evidence IDs but does not include them in the Task B score.
 
+## Participant workflow
+
+1. Set up Python and install the dependencies.
+2. Obtain the datasets and arrange them as described below.
+3. Prepare a JSON or JSONL submission for your language and task.
+4. Validate the submission with `--validate-only`. Add `--trial` if it covers only part of the query set.
+5. Run Task A or Task B scoring. Task A requires Gemini access; Task B requires gold labels.
+
 ## 1. Set up the environment
 
 From the repository root, create a Python environment and install the dependencies:
@@ -19,7 +27,7 @@ Python 3.11 was used for the local setup. Activate the environment each time you
 
 ## 2. Prepare the dataset
 
-Place each language's dataset in this structure:
+Obtain the datasets separately and place each language's dataset in this structure:
 
 ```text
 datasets/<language>/
@@ -88,11 +96,23 @@ For Task B, add numeric `predicted_labels` for every culture. Use `1` for misogy
 ]
 ```
 
-Task B may also include an `explanations` object with a string for each culture. Explanations are not scored. Replace the placeholder IDs with real dataset IDs. See the [examples folder](examples/) for each language and task.
+Task B may also include an `explanations` object with a string for each culture. Explanations are not scored. Replace the placeholder IDs with real dataset IDs and use the culture keys for your language from the table above.
+
+Before scoring, check a submission against the dataset without making API calls:
+
+```bash
+python evaluate.py --language tamil --task a --submission path/to/task_a.json --validate-only
+```
+
+Replace the language, task, and submission path as needed. Add `--trial` to validate a subset of queries. Validation checks the submission and CSVs; it does not check images or API access. To validate a test submission, add `--queries datasets/tamil/test/test.csv`. For Task A scoring against that set, also provide `--query-images datasets/tamil/test/`.
 
 ## 4. Evaluate Task A
 
-Task A requires Gemini access. To use Google Cloud Vertex AI, configure Application Default Credentials and an enabled Vertex AI API:
+Task A requires Gemini access. For the Gemini API, set `GEMINI_API_KEY` or `GOOGLE_API_KEY` in your environment and keep it private.
+
+> **API costs:** Task A makes a Gemini request for each uncached query–evidence pair. API usage may incur charges depending on your provider, model, and account. Review your provider's pricing and quota before running a full evaluation. Use `--validate-only` to see the number of requested pairs without making API calls.
+
+Alternatively, to use Google Cloud Vertex AI, configure Application Default Credentials and an enabled Vertex AI API:
 
 ```bash
 gcloud auth application-default login
@@ -103,7 +123,7 @@ export GOOGLE_CLOUD_LOCATION=global
 export GOOGLE_GENAI_USE_VERTEXAI=true
 ```
 
-Replace `YOUR_PROJECT_ID` with your Google Cloud project ID. Alternatively, set `GEMINI_API_KEY` or `GOOGLE_API_KEY` for the Gemini API. Keep credentials private.
+Replace `YOUR_PROJECT_ID` with your Google Cloud project ID.
 
 Run the evaluator with the language and your Task A submission:
 
@@ -123,21 +143,13 @@ To process more requests at once, add `--concurrency 5`. Available capacity and 
 
 ## 5. Evaluate Task B
 
-With development labels in the development CSV, run:
+Task B requires gold labels to calculate a score. With development labels in the development CSV, run:
 
 ```bash
 python evaluate.py --language tamil --task b --submission path/to/task_b.json
 ```
 
-Add `--trial` for a partial submission. Task B does not call Gemini. Its result is saved under `outputs/runs/`.
-
-You can check either submission without scoring or Gemini access:
-
-```bash
-python evaluate.py --language tamil --task a --submission path/to/task_a.json --validate-only
-```
-
-Add `--trial` to validate a subset. Validation checks the submission and CSVs; it does not check images or API access. To validate a test submission, add `--queries datasets/tamil/test/test.csv`. For Task A scoring against that set, also provide `--query-images datasets/tamil/test/`.
+Add `--trial` for a partial submission. Task B does not call Gemini. Its result is saved under `outputs/runs/`. For an unlabeled test set, use `--validate-only` to check the submission. Scoring requires a labeled gold CSV, which organizers can provide using `--gold`.
 
 ## How scoring works
 

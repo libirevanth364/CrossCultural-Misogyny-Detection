@@ -223,7 +223,9 @@ __marimo__/
 # Streamlit
 .streamlit/secrets.toml
 
+AGENTS.md
 examples/
 datasets/
 prediction/
 outputs/
+# tests/
